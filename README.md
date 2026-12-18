@@ -1,166 +1,72 @@
-# 🏢 Portico Vendor Performance Recommender
+# Portico Vendor Recommender
 
-> A data-driven recommendation engine that helps property management teams select the best maintenance vendors — ranked by performance, not gut feeling.
+Ranks maintenance vendors for property managers by satisfaction, speed, callbacks, and cost.
 
----
+**Status:** Working prototype | **Stack:** Python, Streamlit, scikit learn | **Run:** `streamlit run streamlit_app.py`
 
-## 🎯 The Problem
+[Core Capabilities](#core-capabilities) · [Scoring Model](#scoring-model) · [Quickstart](#quickstart) · [Project Structure](#project-structure)
 
-Portico manages 50+ multifamily residential communities across 5 markets (Austin, Dallas, Phoenix, Denver, Atlanta). Each community works with dozens of vendors for HVAC, plumbing, electrical, appliance repair, landscaping, and general maintenance.
+A manager picks a community and a job type, and the app returns the top three vendors for that market and category. A second page shows a leaderboard across the full dataset with market and job type filters.
 
-**Before this tool existed:**
-- Community managers picked vendors based on habit or personal preference
-- There was no portfolio-wide record of vendor performance
-- Residents experienced inconsistent quality and slow resolution times
-- Repeat callbacks (same issue breaking again) went untracked
-- Cost per job varied wildly with no visibility across the portfolio
+The shipped data is generated sample data. It holds 10 communities, 73 vendor and market combinations, 6 job types, and 882 historical job records.
 
----
+## Core Capabilities
 
-## 💡 The Solution
+* **Vendor ranking**: Returns the top three vendors for a chosen community and job type.
+* **Composite score**: Combines satisfaction, resolution speed, callback quality, and cost into one score.
+* **Performance dashboard**: Shows portfolio level totals and a filterable leaderboard of vendor scores.
+* **Sample data generator**: Regenerates the communities, vendors, job types, and job history used by the app.
+* **Flask surface**: A second web app exposes recommendation, dashboard, and health routes with HTML templates.
+* **Database schema**: A SQL schema is included for moving the sample tables into a managed database.
 
-A recommendation engine that scores every vendor by what actually matters to residents and operators — then surfaces the top 3 for any incoming maintenance request in seconds.
+## Scoring Model
 
-When a manager receives a request, they select:
-- The **community** where the issue occurred
-- The **type of job** (e.g., HVAC, Plumbing, Electrical)
+Each vendor needs at least two jobs in a category and market before it is scored. Job history is grouped by vendor, job type, and market to produce average satisfaction, average resolution days, average cost, callback rate, and job count.
 
-The system returns the **top 3 vendors** for that market and category, ranked by a composite performance score, with full context on cost, speed, and quality.
-
----
-
-## 🔢 How the Scoring Model Works
-
-Each vendor is scored across 4 dimensions using historical job data:
-
-| Dimension | Weight | What It Measures |
+| Dimension | Weight | Signal |
 |---|---|---|
-| ⭐ Resident Satisfaction | 35% | Average post-job survey score (1–5 stars) |
-| ⚡ Resolution Speed | 30% | How fast the job was completed (lower days = better) |
-| 🔁 Callback Rate | 20% | How often the same issue recurs after their fix |
-| 💰 Cost Efficiency | 15% | Average cost per job relative to other vendors in the same category |
+| Resident satisfaction | 35 percent | Average survey score |
+| Resolution speed | 30 percent | Inverse of average resolution days |
+| Callback quality | 20 percent | One minus the callback rate |
+| Cost efficiency | 15 percent | Lower average cost scores higher |
 
-All four dimensions are normalized to a 0–1 scale using **scikit-learn's MinMaxScaler**, so vendors are compared fairly within their category and market. The weighted sum produces a **composite score out of 100**.
+Satisfaction, speed, and cost are scaled with a min max scaler before the weighted sum. The interface presents the composite on a 0 to 100 scale, so a cheap vendor with frequent callbacks can rank below a vendor that fixes the issue on the first visit.
 
-This means a vendor who is cheap but causes frequent callbacks will rank lower than a slightly more expensive vendor who fixes things right the first time.
+## Quickstart
 
----
-
-## 🖥️ Features
-
-### Recommend Page
-- Select a community and job type
-- Instantly see the **top 3 vendors** ranked by performance score
-- Each card shows: satisfaction rating, avg resolution time, avg cost, callback rate, job count, and contact info
-- Color-coded indicators (🟢 good / 🟡 okay / 🔴 poor) for at-a-glance assessment
-
-### Performance Dashboard
-- Full **portfolio-wide leaderboard** of all vendor-market combinations
-- Filter by market or job type to drill down
-- Visual score bars, color-coded satisfaction and callback badges
-- KPI summary: total vendors, total jobs scored, portfolio avg score, avg satisfaction
-
----
-
-## 🗂️ Dataset
-
-The dataset was generated to mirror real Portico operational data:
-
-| File | Description | Size |
-|---|---|---|
-| `communities.csv` | 10 communities across 5 markets | 10 rows |
-| `vendors.csv` | 73 vendor-market combinations across 6 job types | 73 rows |
-| `job_types.csv` | 6 maintenance categories | 6 rows |
-| `jobs.csv` | Historical maintenance job records | 882 rows |
-
-Each job record includes: vendor, community, market, resolution time (days), cost (USD), resident satisfaction score (1–5), and a callback flag (did the issue recur?).
-
-> **Production note:** In a live deployment, these CSV files would be replaced by a live query against Yardi (the property management system Portico uses). The scoring model and UI require zero code changes — just swap the data source.
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Language | Python 3.11 |
-| Scoring Model | scikit-learn (MinMaxScaler + weighted aggregation) |
-| Data Processing | pandas, numpy |
-| Web UI | Streamlit |
-| Data Storage | CSV files (Azure SQL-ready schema included) |
-| Deployment | Streamlit Community Cloud |
-| Cloud-Ready | Azure App Service + Azure SQL (schema + deploy guide included) |
-
----
-
-## 📁 Project Structure
-
-```
-vendor_recommender/
-│
-├── streamlit_app.py          # Main Streamlit app (UI + routing)
-├── app.py                    # Flask version (for Azure App Service)
-├── requirements.txt          # Python dependencies
-│
-├── models/
-│   └── scorer.py             # Scoring engine — aggregation, normalization, ranking
-│
-├── data/
-│   ├── communities.csv       # Community + market mapping
-│   ├── vendors.csv           # Vendor registry
-│   ├── job_types.csv         # Maintenance categories
-│   └── jobs.csv              # Historical job performance records
-│
-├── scripts/
-│   ├── generate_data.py      # Dummy data generator
-│   └── schema.sql            # Azure SQL schema (production-ready)
-│
-├── templates/                # Flask HTML templates (index + dashboard)
-├── .streamlit/config.toml    # Streamlit theme config
-└── DEPLOY_AZURE.md           # Step-by-step Azure deployment guide
-```
-
----
-
-## 🚀 Run Locally
+Create an environment, install the dependencies, and start Streamlit:
 
 ```bash
-# 1. Clone the repo
-git clone https://github.com/data-geek-astronomy/portico-vendor-recommender.git
-cd portico-vendor-recommender
-
-# 2. Create virtual environment
 python3 -m venv venv
 source venv/bin/activate
-
-# 3. Install dependencies
 pip install -r requirements.txt
-
-# 4. Generate the dataset
-python scripts/generate_data.py
-
-# 5. Launch the app
 streamlit run streamlit_app.py
 ```
 
-Open **http://localhost:8501** in your browser.
+The sample data can be regenerated with `python scripts/generate_data.py`. The Flask surface in `app.py` needs Flask installed separately because it is not listed in the requirements file.
 
----
+## Project Structure
 
-## 🏗️ Why This Matters
+```text
+streamlit_app.py        Streamlit recommendation and dashboard pages
+app.py                  Flask routes for recommendations and dashboard
+models/scorer.py        Aggregation, scaling, and ranking logic
+data/communities.csv    Community and market list
+data/vendors.csv        Vendor registry by market and job type
+data/job_types.csv      Maintenance categories
+data/jobs.csv           Historical job records
+scripts/generate_data.py Sample data generator
+scripts/schema.sql      Database schema
+templates/              Flask page templates
+requirements.txt        Streamlit app dependencies
+```
 
-Maintenance is one of the biggest drivers of **resident satisfaction and retention** in multifamily real estate. A resident who waits 6 days for an HVAC fix in August doesn't renew their lease.
+## Limits And Next Steps
 
-This tool does three things simultaneously:
+* **Sample data**: Scores describe the generated dataset, not live Portico operations.
+* **Scaling scope**: The scaler fits across the scored frame, so scores are relative to the current dataset rather than an absolute standard.
+* **Next data step**: Point the loader at a real work order export and rerun the ranking before using it for dispatch decisions.
 
-1. **Makes vendor selection smarter** — decisions are based on data, not relationships
-2. **Improves resident experience** — faster resolution times, fewer callbacks
-3. **Creates a strategic asset** — for the first time, Portico has a portfolio-wide vendor performance record that compounds in value over time as more job data flows in
+Built by Aravind Kumar. More systems at github.com/stack-overflow-survivor
 
----
-
-## 👤 Built By
-
-**Aravind Kumar** — [GitHub](https://github.com/data-geek-astronomy)
-
-Built as part of Portico's internal data engineering initiative to bring performance analytics to property operations.
+Part of a public AI engineering portfolio covering serving, agents, retrieval, and evaluation.
